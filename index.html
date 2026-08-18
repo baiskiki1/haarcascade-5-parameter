@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pengujian Deteksi Wajah Real-Time</title>
+    <!-- Pemanggilan endpoint serve_css -->
+    <link rel="stylesheet" href="{{ url_for('serve_css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Sistem Evaluasi Haar Cascade (5 Parameter)</h1>
+        
+        <div class="upload-section">
+            <input type="file" id="videoInput" accept="video/*">
+            <button onclick="uploadVideo()">Mulai Pengujian</button>
+        </div>
+
+        <div class="stream-section">
+            <h2>Video Stream Process</h2>
+            <img id="videoFeed" src="" alt="Video Stream" style="display:none; width:100%; max-width:720px;">
+        </div>
+
+        <div class="result-section">
+            <h2>Hasil Laporan Pengujian</h2>
+            <table border="1" id="resultTable">
+                <thead>
+                    <tr>
+                        <th>Uji #</th>
+                        <th>Parameter</th>
+                        <th>Scale Factor</th>
+                        <th>Min Neighbors</th>
+                        <th>Min Size</th>
+                        <th>Total Frame</th>
+                        <th>Frame Terdeteksi</th>
+                        <th>Deteksi Rate (%)</th>
+                        <th>Akurasi (%)</th>
+                        <th>FPS Rata-rata</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Data tabel diisi otomatis via Javascript -->
+                </tbody>
+            </table>
+            <br>
+            <a id="downloadBtn" href="/download_csv" style="display:none;">Download Laporan CSV</a>
+        </div>
+    </div>
+
+    <script>
+        function uploadVideo() {
+            const input = document.getElementById('videoInput');
+            if (input.files.length === 0) {
+                alert('Pilih file video terlebih dahulu!');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', input.files[0]);
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const videoFeed = document.getElementById('videoFeed');
+                    videoFeed.src = '/video_feed';
+                    videoFeed.style.display = 'block';
+
+                    checkSummary();
+                } else {
+                    alert('Gagal mengunggah video: ' + data.message);
+                }
+            });
+        }
+
+        function checkSummary() {
+            const interval = setInterval(() => {
+                fetch('/get_summary')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.length > 0) {
+                        const tbody = document.querySelector('#resultTable tbody');
+                        tbody.innerHTML = '';
+                        data.forEach(row => {
+                            const tr = `<tr>
+                                <td>${row.Test_ID}</td>
+                                <td>${row.Parameter}</td>
+                                <td>${row.Scale_Factor}</td>
+                                <td>${row.Min_Neighbors}</td>
+                                <td>${row.Min_Size}</td>
+                                <td>${row.Total_Frame}</td>
+                                <td>${row.Frame_Terdeteksi}</td>
+                                <td>${row['Deteksi_Rate (%)']}</td>
+                                <td><b>${row['Akurasi (%)']}</b></td>
+                                <td>${row.FPS_Rata2}</td>
+                            </tr>`;
+                            tbody.innerHTML += tr;
+                        });
+                        
+                        if (data.length === 5) {
+                            document.getElementById('downloadBtn').style.display = 'inline-block';
+                            clearInterval(interval);
+                        }
+                    }
+                });
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
